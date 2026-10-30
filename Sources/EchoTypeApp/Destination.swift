@@ -84,12 +84,11 @@ enum DestinationVerification: String {
     let pid = frontmost.processIdentifier
     let application = AXUIElementCreateApplication(pid)
     // Web-backed apps can hide their focused field until an assistive client enables
-    // their tree. Prefer Electron's switch, falling back to the one ChatGPT exposes.
+    // their tree. Prefer Electron's switch, falling back to Chromium's activation request.
     let manualAccessibility = attribute("AXManualAccessibility", of: application)
     let activationAttribute = manualAccessibility != nil
       ? "AXManualAccessibility" : "AXEnhancedUserInterface"
-    if let enabled = manualAccessibility ?? attribute(activationAttribute, of: application),
-      CFEqual(enabled, kCFBooleanFalse),
+    if needsAccessibilityActivation(manualAccessibility ?? attribute(activationAttribute, of: application)),
       accessibilityActivation.shouldRequest(for: pid, at: ProcessInfo.processInfo.systemUptime)
     {
       _ = AXUIElementSetAttributeValue(application, activationAttribute as CFString, kCFBooleanTrue)
@@ -103,6 +102,13 @@ enum DestinationVerification: String {
       NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
     else { return nil }
     return Destination(application: application, window: window, target: target, pid: pid)
+  }
+
+  /// Chromium handles AXEnhancedUserInterface writes without exposing a corresponding
+  /// readable switch. A missing value must not prevent the activation request.
+  static func needsAccessibilityActivation(_ value: CFTypeRef?) -> Bool {
+    guard let value else { return true }
+    return !CFEqual(value, kCFBooleanTrue)
   }
 
   private static func element(_ name: String, of element: AXUIElement) -> AXUIElement? {

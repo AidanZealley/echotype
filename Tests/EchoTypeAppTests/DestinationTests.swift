@@ -3,6 +3,12 @@ import AppKit
 import Testing
 
 @Suite @MainActor struct DestinationTests {
+  @Test func accessibilityActivationDoesNotRequireAReadableSwitch() {
+    #expect(DestinationFocus.needsAccessibilityActivation(nil))
+    #expect(DestinationFocus.needsAccessibilityActivation(kCFBooleanFalse))
+    #expect(!DestinationFocus.needsAccessibilityActivation(kCFBooleanTrue))
+  }
+
   @Test func accessibilityActivationLeavesTimeForElectronAndRetriesPerApp() {
     var activation = DestinationFocus.AccessibilityActivation()
     func request(_ pid: pid_t, at now: TimeInterval) -> Bool {
