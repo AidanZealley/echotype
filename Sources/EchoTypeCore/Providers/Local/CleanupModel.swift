@@ -4,11 +4,11 @@ import MLXLLM
 import MLXLMCommon
 import Tokenizers
 
-/// A loaded cleanup model, for Qwen3. It sends `Reviser`'s prompt and window
-/// unchanged and returns the reply as plain text, with greedy sampling.
+/// A loaded cleanup model, for Qwen3. It sends `Cleanup`'s prompt and section unchanged and returns
+/// the reply as plain text, with greedy sampling.
 ///
 /// The fixed prompt is the start of every request, so its key-value cache is built once and
-/// each request copies it, then prefills only the window. Nothing else carries between requests.
+/// each request copies it, then prefills only the section. Nothing else carries between requests.
 final class CleanupModel: Sendable {
   /// The prompt's tokens and their cache. The cache is mutable, so it is touched only inside
   /// `container.perform`, which runs one closure at a time.
@@ -22,7 +22,31 @@ final class CleanupModel: Sendable {
     }
   }
 
-  /// The longest prompt forward pass between cancellation checks while prefilling a window.
+  static let manifest = ModelManifest(
+    name: "qwen3-4b-instruct-2507-4bit", repository: "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+    revision: "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b", license: "Apache-2.0",
+    files: [
+      .init(
+        path: "config.json", size: 938,
+        sha256: "574349e5a343236546fda55e4744a76e181f534182d7dc60ff1bad7e7a502849"),
+      .init(
+        path: "generation_config.json", size: 238,
+        sha256: "835fffe355c9438e7a25be099b3fccaa98350b83451f9fd2d99512e74f1ade48"),
+      .init(
+        path: "tokenizer_config.json", size: 5440,
+        sha256: "4397cc477eb6d79715ccd2000accd6b3531928f30029665832fa1b255f24d2b9"),
+      .init(
+        path: "chat_template.jinja", size: 4040,
+        sha256: "40c21f34cf67d8c760ef72f8ad3ae5afad514299d4b06e91dd9a8d705af7b541"),
+      .init(
+        path: "tokenizer.json", size: 11_422_654,
+        sha256: "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
+      .init(
+        path: "model.safetensors", size: 2_263_022_417,
+        sha256: "2a73c6c248601ab904e035548abd8e6abb65ea27dcb5f342fb0a8910eb44173f"),
+    ])
+
+  /// The longest prompt forward pass between cancellation checks while prefilling a section.
   private static let prefillStep = 128
   /// Cached buffers beyond this are freed, so they do not inflate the process footprint.
   private static let bufferCacheLimit = 64 * 1024 * 1024
@@ -41,13 +65,12 @@ final class CleanupModel: Sendable {
     Memory.cacheLimit = bufferCacheLimit
     let container = try await LLMModelFactory.shared.loadContainer(from: directory, using: TokenizerLoader())
     let prompt = try await container.perform { context in
-      try prefill(Reviser.prompt, context: context)
+      try prefill(Cleanup.prompt, context: context)
     }
     let model = CleanupModel(container: container, prompt: prompt)
     _ = try await model.revise(
       CleanupRequest(
-        prompt: Reviser.prompt, text: "Let's meet on Tuesday, no, Wednesday.", final: false,
-        credential: nil))
+        prompt: Cleanup.prompt, text: "Let's meet on Tuesday, no, Wednesday."))
     return model
   }
 
@@ -56,14 +79,14 @@ final class CleanupModel: Sendable {
   }
 
   /// The reply is cut off at `outputLimit`, and a cut-off reply is an error rather than a
-  /// shortened one: `Reviser` accepts any in-order subset of the window, so it would insert
-  /// text that silently lost its end.
+  /// shortened one: `Cleanup` accepts any in-order subset of the section, so it would insert text
+  /// that silently lost its end.
   private func generate(_ request: CleanupRequest, context: ModelContext) async throws -> String {
     try Task.checkCancellation()
     let tokens = try Self.template(request.prompt, request.text, context)
-    let windowTokens = context.tokenizer.encode(text: request.text, addSpecialTokens: false).count
+    let sectionTokens = context.tokenizer.encode(text: request.text, addSpecialTokens: false).count
     let parameters = GenerateParameters(
-      maxTokens: Self.outputLimit(windowTokens: windowTokens),
+      maxTokens: Self.outputLimit(sectionTokens: sectionTokens),
       temperature: 0,
       prefill: PrefillParameters(stepSize: Self.prefillStep))
 
@@ -99,10 +122,10 @@ final class CleanupModel: Sendable {
     return reply
   }
 
-  /// A cleanup reply is about as long as its window: it deletes words and fixes punctuation. The
+  /// A cleanup reply is about as long as its section: it deletes words and fixes punctuation. The
   /// margin covers punctuation and capitals that tokenise differently.
-  static func outputLimit(windowTokens: Int) -> Int {
-    windowTokens + windowTokens / 4 + 16
+  static func outputLimit(sectionTokens: Int) -> Int {
+    sectionTokens + sectionTokens / 4 + 16
   }
 
   private static func template(
@@ -113,8 +136,8 @@ final class CleanupModel: Sendable {
       tools: nil, additionalContext: [:])
   }
 
-  /// Runs the tokens every request starts with through the model. Two different windows show
-  /// where they end: the template's text before the window is the same for both.
+  /// Runs the tokens every request starts with through the model. Two different sections show
+  /// where they end: the template's text before the section is the same for both.
   private static func prefill(
     _ system: String, context: ModelContext
   ) throws -> PromptCache {

@@ -41,14 +41,14 @@ import Testing
 
   @Test func retainedIdentityMatchesAcrossLookups() {
     let focus = DestinationFocus(lookup: { destination() })
-    #expect(focus.verify(focus.capture()) == .matching)
+    #expect(focus.capture().map(focus.isFocused) == true)
   }
 
   @Test func sameWindowDifferentTargetIsChanged() {
     let original = destination()
     let focus = DestinationFocus(lookup: { destination(target: 4) })
-    #expect(focus.verify(original) == .changed)
-    #expect(DestinationFocus(lookup: { destination(window: 4) }).verify(original) == .changed)
+    #expect(!focus.isFocused(original))
+    #expect(!DestinationFocus(lookup: { destination(window: 4) }).isFocused(original))
   }
 
   @Test func focusChangingDuringCaptureIsUnavailable() {
@@ -58,6 +58,6 @@ import Testing
       return destination(target: calls == 1 ? 3 : 4)
     })
     #expect(focus.capture() == nil)
-    #expect(DestinationFocus(lookup: { nil }).verify(destination()) == .unavailable)
+    #expect(!DestinationFocus(lookup: { nil }).isFocused(destination()))
   }
 }

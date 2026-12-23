@@ -8,11 +8,11 @@ final class SilentResponse: Sendable {
   private let session: URLSession
   private let task: URLSessionDataTask
 
-  init(errorForStatus: @escaping @Sendable (Int) -> ProviderError = ProviderError.init(httpStatus:)) {
+  init() {
     let configuration = URLSessionConfiguration.ephemeral
     configuration.protocolClasses = [SilentProtocol.self]
     let request = URLRequest(url: URL(string: "https://speech.invalid")!)
-    response = StreamingResponse(request, errorForStatus: errorForStatus, configuration: configuration)
+    response = StreamingResponse(request, configuration: configuration)
     session = URLSession(configuration: configuration)
     task = session.dataTask(with: request)
   }

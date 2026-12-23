@@ -12,7 +12,7 @@ enum SpeechDelivery {
     var errorDescription: String? {
       switch self {
       case .unavailable: "EchoType is not running. Open it and try again."
-      case .busy: "EchoType is busy with dictation or microphone Test. Nothing was queued."
+      case .busy: "EchoType is busy with a dictation. Nothing was queued."
       case .expired: "The speech request expired before EchoType admitted it."
       case .invalid: "EchoType received an invalid speech request."
       case .unconfirmed: "Speech delivery is unconfirmed. EchoType may have admitted it. Do not automatically retry."
@@ -47,6 +47,22 @@ enum SpeechDelivery {
 /// Admission runs in the same main-actor callback as reservation, so an expired request can
 /// never start playback. Requests for another app instance get no reply.
 @MainActor enum SpeechAdmission {
+  /// Answers every request for the life of the app.
+  static func listen(admit: @escaping @MainActor (String) -> Bool) {
+    _ = DistributedNotificationCenter.default().addObserver(
+      forName: SpeechDelivery.requestName, object: nil, queue: .main
+    ) { notification in
+      guard let fields = notification.userInfo else { return }
+      let request = SpeechDelivery.Incoming(fields)
+      MainActor.assumeIsolated {
+        guard let reply = receive(request, pid: getpid(), now: ProcessInfo.processInfo.systemUptime, admit: admit)
+        else { return }
+        DistributedNotificationCenter.default().postNotificationName(
+          SpeechDelivery.replyName, object: nil, userInfo: reply, options: [.deliverImmediately])
+      }
+    }
+  }
+
   static func receive(_ request: SpeechDelivery.Incoming, pid: Int32, now: TimeInterval,
     admit: (String) -> Bool
   ) -> [String: Any]? {

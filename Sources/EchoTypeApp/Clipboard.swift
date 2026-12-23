@@ -40,24 +40,16 @@ import EchoTypeCore
     }
   }
 
-  struct InsertionResult: Equatable {
-    var insertion: DictationTrace.Insertion
-    var sending: DictationTrace.Sending
-  }
-
   private let access: Access
   private var pending: Task<Void, Never>?
 
   init(access: Access = .system) { self.access = access }
 
-  /// Includes queued transactions and any Copy response window still owned by a stopped reader.
-  func waitForCleanup() async { await pending?.value }
-
-  func copySelection(cancelled: @escaping @MainActor () -> Bool) async -> String? {
+  /// The focused app's selected text, read by copying it and putting the clipboard back.
+  func copySelection() async -> String? {
     let previous = pending
     let task = Task { () -> String? in
       await previous?.value
-      guard !cancelled() else { return nil }
       let saved = access.save()
       let before = access.count()
       access.post(8, .maskCommand)
@@ -80,57 +72,52 @@ import EchoTypeCore
     return await task.value
   }
 
-  /// Cancellation and destination are checked after queued cleanup, immediately before the
-  /// first write. From that write onward this service owns completion, including Return.
+  /// Pastes `text` into `destination` and returns whether it did, which is only if that field still
+  /// has the focus. `onPaste` runs just before the paste, the point after which it always finishes.
+  ///
+  /// A space goes first when the text would otherwise run into the word before the caret, as when
+  /// one dictation follows another.
+  ///
   /// Paste is confirmed by reading back the transcript at the pre-paste caret. Fields that
   /// cannot answer finish after the same fixed window, so confirmation is never required.
   func insert(
-    _ text: String, destination: Destination?, sends: Bool,
-    verify: @escaping @MainActor (Destination?) -> DestinationVerification = DestinationFocus().verify,
-    selectedRange: @escaping @MainActor (Destination?) -> CFRange? = DestinationFocus.selectedRange,
-    stringInRange: @escaping @MainActor (Destination?, CFRange) -> String? = DestinationFocus.string,
-    cancelled: @escaping @MainActor () -> Bool,
-    onBegin: @escaping @MainActor () -> Void = {}
-  ) async -> InsertionResult {
+    _ text: String, into destination: Destination,
+    verify: @escaping @MainActor (Destination) -> Bool,
+    selectedRange: @escaping @MainActor (Destination) -> CFRange? = DestinationFocus.selectedRange,
+    stringInRange: @escaping @MainActor (Destination, CFRange) -> String? = DestinationFocus.string,
+    onPaste: @escaping @MainActor () -> Void = {}
+  ) async -> Bool {
     let previous = pending
-    let task = Task { () -> InsertionResult in
+    // The paste finishes even when the caller is cancelled, so the clipboard is always put back.
+    let task = Task { () -> Bool in
       await previous?.value
-      guard !cancelled() else { return .init(insertion: .cancelled, sending: .notRequested) }
-      guard !text.isEmpty else { return .init(insertion: .notAttempted, sending: .notRequested) }
       let snapshotCount = access.count()
       let saved = access.save()
-      // Saving all data may invoke pasteboard providers, so check at the actual write boundary.
-      guard !cancelled() else { return .init(insertion: .cancelled, sending: .notRequested) }
-      let boundary = verify(destination)
-      guard boundary == .matching else {
-        let loss: DictationTrace.DestinationLoss = boundary == .changed ? .changed : .unavailable
-        return .init(insertion: .skipped(loss), sending: sends ? .skipped(loss) : .notRequested)
-      }
-      onBegin()
+      guard verify(destination) else { return false }
+      onPaste()
       // AX lookup and pasteboard providers can allow another process to invalidate the saved
       // contents before our write. Our later write count cannot prove that snapshot was valid.
       let snapshotValid = access.count() == snapshotCount
       let anchor = selectedRange(destination)?.location
+      let before = anchor.flatMap { $0 > 0 ? stringInRange(destination, CFRange(location: $0 - 1, length: 1)) : nil }
+      let text = Self.needsSpace(after: before) ? " " + text : text
       access.write(text)
       let owned = access.count()
       access.post(9, .maskCommand)
       await awaitPaste(text, at: anchor, destination: destination,
         selectedRange: selectedRange, stringInRange: stringInRange)
-      var sending = DictationTrace.Sending.notRequested
-      if sends {
-        let check = verify(destination)
-        if check == .matching {
-          access.post(36, [])
-          sending = .attempted
-        } else {
-          sending = .skipped(check == .changed ? .changed : .unavailable)
-        }
-      }
       if snapshotValid, access.count() == owned, !saved.isEmpty { access.restore(saved) }
-      return .init(insertion: .attempted, sending: sending)
+      return true
     }
     pending = Task { _ = await task.value }
     return await task.value
+  }
+
+  /// Whether dictated text needs a space after `before`, the character ahead of the caret. Nil means
+  /// the start of the field, or a field that does not say.
+  static func needsSpace(after before: String?) -> Bool {
+    guard let character = before?.last else { return false }
+    return character.isLetter || character.isNumber || ".,;:!?…)]}%”’".contains(character)
   }
 
   /// Polls for the transcript at the anchor, stopping at the first failed read. Always spends
@@ -138,9 +125,9 @@ import EchoTypeCore
   /// The string is read only once the caret has moved: before the paste lands, the transcript's
   /// range can extend past the end of the field and fail.
   private func awaitPaste(
-    _ text: String, at anchor: Int?, destination: Destination?,
-    selectedRange: @MainActor (Destination?) -> CFRange?,
-    stringInRange: @MainActor (Destination?, CFRange) -> String?
+    _ text: String, at anchor: Int?, destination: Destination,
+    selectedRange: @MainActor (Destination) -> CFRange?,
+    stringInRange: @MainActor (Destination, CFRange) -> String?
   ) async {
     let polls = 16
     var elapsed = 0
@@ -157,11 +144,12 @@ import EchoTypeCore
     if elapsed < polls { await access.wait(.milliseconds(25 * (polls - elapsed))) }
   }
 
-  /// Explicit user Copy also queues behind synthetic transactions and their restoration.
-  func copy(_ text: String) async {
+  /// Puts `text` on the clipboard to stay, after any paste still putting the old contents back.
+  func copy(_ text: String) {
     let previous = pending
-    let task = Task { await previous?.value; access.write(text) }
-    pending = task
-    await task.value
+    pending = Task {
+      await previous?.value
+      access.write(text)
+    }
   }
 }

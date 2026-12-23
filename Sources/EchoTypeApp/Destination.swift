@@ -15,10 +15,6 @@ struct Destination {
   }
 }
 
-enum DestinationVerification: String {
-  case matching, changed, unavailable
-}
-
 /// Each lookup is bounded and capture samples twice. A changed sample must never silently
 /// adopt the field that happened to become focused while Accessibility was answering.
 @MainActor struct DestinationFocus {
@@ -48,24 +44,22 @@ enum DestinationVerification: String {
     return first
   }
 
-  func verify(_ destination: Destination?) -> DestinationVerification {
-    guard let destination, let current = capture() else { return .unavailable }
-    return Self.same(destination, current) ? .matching : .changed
+  func isFocused(_ destination: Destination) -> Bool {
+    capture().map { Self.same(destination, $0) } ?? false
   }
 
   /// The caret or selection in UTF-16 offsets. Nil means the field does not expose it.
-  static func selectedRange(_ destination: Destination?) -> CFRange? {
-    guard let destination,
-      let value = attribute(kAXSelectedTextRangeAttribute, of: destination.target),
+  static func selectedRange(_ destination: Destination) -> CFRange? {
+    guard let value = attribute(kAXSelectedTextRangeAttribute, of: destination.target),
       CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
     var range = CFRange()
     return AXValueGetValue(value as! AXValue, .cfRange, &range) ? range : nil
   }
 
   /// The text in a UTF-16 range, bounded like every other lookup. Nil means the read failed.
-  static func string(_ destination: Destination?, in range: CFRange) -> String? {
+  static func string(_ destination: Destination, in range: CFRange) -> String? {
     var range = range
-    guard let destination, let parameter = AXValueCreate(.cfRange, &range),
+    guard let parameter = AXValueCreate(.cfRange, &range),
       AXUIElementSetMessagingTimeout(destination.target, 0.1) == .success else { return nil }
     var value: CFTypeRef?
     guard AXUIElementCopyParameterizedAttributeValue(

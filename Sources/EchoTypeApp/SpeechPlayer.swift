@@ -2,6 +2,8 @@ import AVFoundation
 import EchoTypeCore
 
 @MainActor protocol ReadingPlayback: AnyObject {
+  /// Loudness now, from 0 to 1.
+  var level: Double { get }
   /// Configures playback for the stream's rate. Every scheduled chunk has that rate.
   func start(sampleRate: Int) throws
   func pause()
@@ -20,6 +22,7 @@ import EchoTypeCore
     var resume: () -> Void
     var schedule: ([Float], @escaping @Sendable () -> Void) -> Void
     var stop: () -> Void
+    var level: () -> Double = { 0 }
   }
   private let output: Output
   private var stopped = true
@@ -32,12 +35,14 @@ import EchoTypeCore
 
   init(output: Output) { self.output = output }
 
-  convenience init(onLevel: @escaping @MainActor (Double) -> Void) {
-    let audio = PlaybackAudio(onLevel: onLevel)
+  convenience init() {
+    let audio = PlaybackAudio()
     self.init(output: .init(start: { try audio.start(sampleRate: $0) }, pause: { audio.pause() },
       resume: { audio.resume() }, schedule: { audio.schedule($0, completion: $1) },
-      stop: { audio.stop() }))
+      stop: { audio.stop() }, level: { audio.level }))
   }
+
+  var level: Double { stopped ? 0 : output.level() }
 
   func start(sampleRate: Int) throws {
     try output.start(sampleRate)
@@ -98,10 +103,7 @@ import EchoTypeCore
   private var format: AVAudioFormat?
   private var generation = 0
   private var active = false
-  private let onLevel: @MainActor (Double) -> Void
-  init(onLevel: @escaping @MainActor (Double) -> Void) {
-    self.onLevel = onLevel
-  }
+  private(set) var level = 0.0
   func start(sampleRate: Int) throws {
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
     self.format = format
@@ -112,7 +114,7 @@ import EchoTypeCore
     node.installTap(onBus: 0, bufferSize: AVAudioFrameCount(sampleRate / 10), format: format,
       block: Self.levelTap { [weak self] level in
         guard let self, self.active, self.generation == generation, self.node.isPlaying else { return }
-        self.onLevel(level)
+        self.level = level
       })
     do { try engine.start() } catch { node.removeTap(onBus: 0); engine.stop(); throw error }
     active = true
@@ -137,7 +139,7 @@ import EchoTypeCore
     { buffer, _ in
       let samples = UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength))
       let rms = samples.isEmpty ? 0 : (samples.reduce(0) { $0 + $1 * $1 } / Float(samples.count)).squareRoot()
-      let level = Overlay.level(rms: rms)
+      let level = Loudness.level(decibels: 20 * log10(Double(rms)))
       Task { @MainActor in deliver(level) }
     }
   }

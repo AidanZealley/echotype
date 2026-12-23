@@ -38,7 +38,7 @@ struct StreamingResponseTests {
   }
 
   @Test func failedStatusThrowsTheProviderMappingAndNetworkFailuresPropagate() async {
-    let mapped = SilentResponse(errorForStatus: { _ in .rateLimited })
+    let mapped = SilentResponse()
     mapped.receive(status: 429)
     do { _ = try await mapped.response.next(); Issue.record("Failed status succeeded") }
     catch { #expect(error as? ProviderError == .rateLimited) }

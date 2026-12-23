@@ -1,5 +1,7 @@
 # 0003 Transcript assembly rules
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-22, extended 2026-09-24 (overlay)
 and 2026-09-27 (live revision). Since the provider adapters change (2026-10-01) the
 assembly rules describe the xAI transcription adapter in `Providers/XAI/`. The neutral

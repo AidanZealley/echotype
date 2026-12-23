@@ -1,5 +1,7 @@
 # 0004 Session and socket lifecycle belong to the session machine
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-22 (EchoTypeCore), extended 2026-09-23 (dictation) and
 2026-09-24 (overlay).
 

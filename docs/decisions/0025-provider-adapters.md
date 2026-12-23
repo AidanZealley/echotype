@@ -1,5 +1,7 @@
 # 0025 Everything specific to a provider sits behind its adapters
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-10-01 (provider adapters, registry, credentials and settings).
 Extended 2026-10-03 with readiness and per-provider languages.
 Updated 2026-10-12 for optional setup, independent feature selection and removal of the

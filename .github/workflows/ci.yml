@@ -15,7 +15,7 @@ env:
   # Installed in the Xcode 27 image. Keep this explicit when updating Xcode.
   DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
   XAI_API_KEY: ""
-  ECHOTYPE_FIXTURE_WAV: ""
+  ECHOTYPE_RECORDING: ""
 
 jobs:
   test:

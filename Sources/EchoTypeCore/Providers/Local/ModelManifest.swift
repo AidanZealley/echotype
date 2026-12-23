@@ -26,4 +26,10 @@ struct ModelManifest: Sendable, Equatable {
   func downloadURL(for file: File) -> URL {
     URL(string: "https://huggingface.co/\(repository)/resolve/\(revision)/\(file.path)")!
   }
+
+  var part: ModelPart {
+    ModelPart(
+      name: name, bytes: totalBytes, license: license,
+      source: URL(string: "https://huggingface.co/\(repository)/tree/\(revision)")!)
+  }
 }

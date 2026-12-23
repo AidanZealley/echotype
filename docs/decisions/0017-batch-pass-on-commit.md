@@ -1,5 +1,7 @@
 # 0017 Re-transcribe the whole recording when a dictation stops
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: superseded by [0021](0021-revise-committed-dictation.md), 2026-09-27.
 
 This record describes the former batch pass. [0021](0021-revise-committed-dictation.md)

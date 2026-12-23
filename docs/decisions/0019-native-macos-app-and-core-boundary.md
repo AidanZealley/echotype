@@ -1,5 +1,7 @@
 # 0019 Build a native macOS app with a small testable core
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-26. Records the platform and package choices from the
 original v1 design. Signing and deployment are covered by [0014](0014-sign-with-apple-development.md)
 and [0016](0016-install-and-claim-the-login-item.md).

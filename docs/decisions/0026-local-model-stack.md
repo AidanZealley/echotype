@@ -1,5 +1,7 @@
 # 0026 A fixed local model stack with explicit setup
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-10-09. Updated 2026-10-12 for installed loading and setup.
 Public release remains held for licensing, provenance and Developer ID/notarization.
 

@@ -19,8 +19,8 @@ let package = Package(
     .package(url: "https://github.com/espeak-ng/espeak-ng-spm", revision: "fd28f6460cc4cdf631528c8e2f7bd825747aac5c"),
   ],
   targets: [
-    // Session and protocol code without AppKit or TCC. Tests use an injected clock and
-    // recorded event streams instead of a signed bundle or a live socket.
+    // Providers, cleanup, settings and the MCP server, without AppKit or TCC, so the tests
+    // need no signed bundle.
     .target(
       name: "EchoTypeCore",
       dependencies: [

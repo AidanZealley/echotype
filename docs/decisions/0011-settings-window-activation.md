@@ -1,5 +1,7 @@
 # 0011 The settings window makes EchoType a regular app while it is open
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-25 (settings gates G1 and G2). Departs from the
 specification's `LSUIElement` behaviour. The activation helper and close rule are
 superseded by [0023](0023-last-dictation-window.md).

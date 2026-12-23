@@ -1,46 +1,23 @@
 import Foundation
 
 extension XAI {
-  /// One chat request per revision. A final revision has a shorter timeout because the user
-  /// is waiting for insertion.
+  /// One chat request for each section of a transcript.
   enum Cleanup {
-    private static let session: URLSession = {
-      let configuration = URLSessionConfiguration.ephemeral
-      configuration.timeoutIntervalForResource = 5
-      return URLSession(configuration: configuration)
-    }()
-
-    static func revise(_ cleanup: CleanupRequest) async throws -> String {
-      var request = URLRequest(url: URL(string: "https://api.x.ai/v1/chat/completions")!)
-      request.httpMethod = "POST"
-      request.timeoutInterval = cleanup.final ? 3 : 5
-      if let credential = cleanup.credential {
-        request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
-      }
-      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      request.httpBody = try JSONEncoder().encode(Body(messages: [
-        .init(role: "system", content: cleanup.prompt), .init(role: "user", content: cleanup.text)
-      ]))
-      let (data, response) = try await session.data(for: request)
-      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-      guard (200..<300).contains(status) else { throw XAI.error(httpStatus: status) }
-      let choices = try JSONDecoder().decode(Response.self, from: data).choices
-      guard let first = choices.first else {
-        throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "No revision choice"))
-      }
-      return first.message.content
+    static func revise(_ request: CleanupRequest) async throws -> String {
+      let body = Body(messages: [
+        Message(role: "system", content: request.prompt),
+        // Marked as a transcript, or this model answers a dictated question instead of cleaning it.
+        Message(role: "user", content: "<transcript>\n\(request.text)\n</transcript>"),
+      ])
+      let data = try await send(
+        post("chat/completions", contentType: "application/json", key: request.key, body: JSONEncoder().encode(body)))
+      return try JSONDecoder().decode(Reply.self, from: data).choices.first?.message.content ?? ""
     }
 
     private struct Body: Encodable {
-      let model = "grok-4.3"
-      let reasoningEffort = "none"
+      let model = "grok-4.20-0309-non-reasoning"
       let temperature = 0
       let messages: [Message]
-
-      enum CodingKeys: String, CodingKey {
-        case model, temperature, messages
-        case reasoningEffort = "reasoning_effort"
-      }
     }
 
     private struct Message: Codable {
@@ -48,9 +25,9 @@ extension XAI {
       let content: String
     }
 
-    private struct Response: Decodable {
-      let choices: [Choice]
+    private struct Reply: Decodable {
       struct Choice: Decodable { let message: Message }
+      let choices: [Choice]
     }
   }
 }

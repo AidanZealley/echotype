@@ -1,5 +1,7 @@
 # 0023 A Last Dictation window shows the last dictation's trace
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-29.
 
 ## Context

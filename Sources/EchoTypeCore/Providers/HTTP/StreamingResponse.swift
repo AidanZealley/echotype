@@ -11,7 +11,6 @@ final class StreamingResponse: NSObject, URLSessionDataDelegate, Sendable {
   static let maximumBufferedBytes = 256 * 1024
   static let chunkBytes = 64 * 1024
   private let capacity = DispatchSemaphore(value: maximumBufferedBytes / chunkBytes)
-  private let errorForStatus: @Sendable (Int) -> ProviderError
   private struct State {
     var chunks: [Data] = []
     var waiter: CheckedContinuation<Data?, any Error>?
@@ -22,12 +21,8 @@ final class StreamingResponse: NSObject, URLSessionDataDelegate, Sendable {
   }
   private let state = Mutex(State())
 
-  /// Sends the request immediately. A non-2xx status throws the provider's mapping of it.
-  init(
-    _ request: URLRequest, errorForStatus: @escaping @Sendable (Int) -> ProviderError,
-    configuration: URLSessionConfiguration = .ephemeral
-  ) {
-    self.errorForStatus = errorForStatus
+  /// Sends the request immediately. A failed status throws a `ProviderError`.
+  init(_ request: URLRequest, configuration: URLSessionConfiguration = .ephemeral) {
     super.init()
     let delegateQueue = OperationQueue()
     delegateQueue.maxConcurrentOperationCount = 1
@@ -77,7 +72,7 @@ final class StreamingResponse: NSObject, URLSessionDataDelegate, Sendable {
   ) {
     let status = (response as? HTTPURLResponse)?.statusCode ?? 0
     guard (200..<300).contains(status) else {
-      completionHandler(.cancel); end(errorForStatus(status)); return
+      completionHandler(.cancel); end(ProviderError(httpStatus: status)); return
     }
     completionHandler(.allow)
   }

@@ -3,9 +3,10 @@
 .vscode/
 .DS_Store
 
-# Live transcription tests read recordings supplied through ECHOTYPE_FIXTURE_WAV.
+# Live tests read a recording supplied through ECHOTYPE_RECORDING.
 # Keep recordings and transcripts out of the repository.
 *.wav
+*.m4a
 Tests/Fixtures/
 
 # Keep live session event logs out of the repository.

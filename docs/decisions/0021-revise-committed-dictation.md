@@ -1,5 +1,7 @@
 # 0021 Revise committed dictation during the session
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-27. Live timing and window updated 2026-09-28. Rejected
 revisions advance and the window shrinks to 50 words from 2026-09-29. Cleanup always on,
 through a provider's cleanup service, from 2026-10-01. Supersedes the batch pass in

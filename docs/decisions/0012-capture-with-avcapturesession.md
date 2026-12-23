@@ -1,5 +1,7 @@
 # 0012 Capture the microphone with AVCaptureSession on the chosen input
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-25 (settings gate G2). Replaces the specification's
 `AVAudioEngine` tap, the "follows the system default" line in
 [0005](0005-microphone-per-session.md) and the pre-conversion meter in

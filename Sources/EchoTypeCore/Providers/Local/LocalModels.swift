@@ -1,33 +1,105 @@
-/// The supported local model set. Manifests own pinned files and the shared store owns downloads.
-enum LocalModels {
-  static let store = ModelStore()
-  static let transcription = [ParakeetManifests.unified, ParakeetManifests.voiceActivity, ParakeetManifests.keywordSpotting]
-  static let speech = [KokoroManifests.english]
-  static let cleanup = ModelManifest(
-      name: "qwen3-4b-instruct-2507-4bit", repository: "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-      revision: "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b", license: "Apache-2.0",
-      files: [
-        .init(
-          path: "config.json", size: 938,
-          sha256: "574349e5a343236546fda55e4744a76e181f534182d7dc60ff1bad7e7a502849"),
-        .init(
-          path: "generation_config.json", size: 238,
-          sha256: "835fffe355c9438e7a25be099b3fccaa98350b83451f9fd2d99512e74f1ade48"),
-        .init(
-          path: "tokenizer_config.json", size: 5440,
-          sha256: "4397cc477eb6d79715ccd2000accd6b3531928f30029665832fa1b255f24d2b9"),
-        .init(
-          path: "chat_template.jinja", size: 4040,
-          sha256: "40c21f34cf67d8c760ef72f8ad3ae5afad514299d4b06e91dd9a8d705af7b541"),
-        .init(
-          path: "tokenizer.json", size: 11_422_654,
-          sha256: "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"),
-        .init(
-          path: "model.safetensors", size: 2_263_022_417,
-          sha256: "2a73c6c248601ab904e035548abd8e6abb65ea27dcb5f342fb0a8910eb44173f"),
-      ])
-}
+import Dispatch
+import Foundation
+import Observation
 
-extension Provider {
-  public static let local = LocalProvider.make()
+/// One feature's models: the only owner of their download, their place in memory and their
+/// removal.
+///
+/// `work` is the single task that downloads or loads. Its finished value is what keeps the models
+/// in memory, so dropping it unloads them, and a dictation or reading still using them keeps its
+/// own reference until it ends.
+@MainActor @Observable final class LocalModels<Loaded: Sendable>: ModelSetup {
+  private(set) var status: ModelStatus
+  let parts: [ModelPart]
+  @ObservationIgnored private let manifests: [ModelManifest]
+  @ObservationIgnored private let store: ModelStore
+  @ObservationIgnored private let load: @Sendable ([URL]) async throws -> Loaded
+  @ObservationIgnored private var work: Task<Loaded, any Error>?
+  @ObservationIgnored private let memoryPressure = DispatchSource.makeMemoryPressureSource(eventMask: .critical, queue: .main)
+
+  init(_ manifests: [ModelManifest], store: ModelStore = ModelStore(), load: @escaping @Sendable ([URL]) async throws -> Loaded) {
+    self.manifests = manifests
+    self.store = store
+    self.load = load
+    parts = manifests.map(\.part)
+    status = manifests.allSatisfy(store.isInstalled) ? .installed : .missing
+    // The next use loads the models again. A 16 GB Mac reaches warning pressure with every model
+    // loaded, so only critical pressure unloads them.
+    memoryPressure.setEventHandler { [weak self] in
+      MainActor.assumeIsolated { if self?.status == .ready { self?.stop() } }
+    }
+    memoryPressure.activate()
+  }
+
+  isolated deinit { memoryPressure.cancel() }
+
+  private var isInstalled: Bool { manifests.allSatisfy(store.isInstalled) }
+
+  /// The models, loading them first if they are not in memory.
+  func loaded() async throws -> Loaded {
+    if case .downloading = status { throw ProviderError.failed("The Local models are still downloading") }
+    guard isInstalled else { throw ProviderError.failed("Download the Local models in EchoType Settings") }
+    if work == nil { begin(downloading: false) }
+    return try await work!.value
+  }
+
+  func keepLoaded(_ keep: Bool) {
+    if case .downloading = status { return }
+    if keep, status == .installed { begin(downloading: false) }
+    if !keep, work != nil { stop() }
+  }
+
+  func download() { begin(downloading: true) }
+
+  func cancel() { stop() }
+
+  func remove() {
+    stop()
+    do {
+      for manifest in manifests { try store.remove(manifest) }
+      status = .missing
+    } catch { status = .failed(error.localizedDescription) }
+  }
+
+  private func stop() {
+    work?.cancel()
+    work = nil
+    status = isInstalled ? .installed : .missing
+  }
+
+  /// Only the latest task writes `status`: a replaced one is cancelled first, and checks for that
+  /// each time it returns to this actor.
+  private func begin(downloading: Bool) {
+    let previous = work
+    previous?.cancel()
+    status = downloading ? .downloading(0) : .loading
+    work = Task { [manifests, store, load] in
+      // Cancellation is cooperative, so a replaced download may still be writing the same files.
+      _ = await previous?.result
+      do {
+        try Task.checkCancellation()
+        if downloading {
+          let (progress, report) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
+          async let installed: Void = {
+            defer { report.finish() }
+            try await store.install(manifests) { report.yield($0) }
+          }()
+          for await fraction in progress where !Task.isCancelled { status = .downloading(fraction) }
+          try await installed
+          try Task.checkCancellation()
+          status = .loading
+        }
+        let loaded = try await load(manifests.map(store.directory))
+        try Task.checkCancellation()
+        status = .ready
+        return loaded
+      } catch {
+        if !Task.isCancelled {
+          work = nil
+          status = .failed(error.localizedDescription)
+        }
+        throw error
+      }
+    }
+  }
 }
