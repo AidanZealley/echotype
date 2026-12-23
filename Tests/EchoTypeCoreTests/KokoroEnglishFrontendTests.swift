@@ -32,7 +32,7 @@ import Testing
       let stream = model.speak(SpeechRequest(
         text: "The apple, the hour, the university. I thank thee. At 10:30 a.m., pay $12.50! "
           + String(repeating: "A longer reading keeps each phrase within the model limit. ", count: 12),
-        voice: voice.id, speed: 1.2, language: "en", credential: nil))
+        voice: voice.id, speed: 1.2, key: nil))
       var samples = 0
       while let audio = try await stream.next() {
         #expect(audio.sampleRate == 24_000)

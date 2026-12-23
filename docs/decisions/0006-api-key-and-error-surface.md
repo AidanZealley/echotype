@@ -1,5 +1,7 @@
 # 0006 API key in the Keychain, errors in the menu bar until the overlay exists
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-23 (dictation). The error surface is superseded by
 [0009](0009-overlay-behaviour.md): failures now show in the overlay. The hand-seeded key
 is superseded by [0010](0010-settings-storage-and-api-key.md), where the settings window

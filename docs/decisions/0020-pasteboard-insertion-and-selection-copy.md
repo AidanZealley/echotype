@@ -1,5 +1,7 @@
 # 0020 Own clipboard transactions and verify the destination before paste
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-26. Updated for shared clipboard ownership on 2026-09-30,
 Electron compatibility on 2026-10-01, paste confirmation on 2026-10-03 and
 Electron activation timing on 2026-10-06.

@@ -1,5 +1,7 @@
 # 0005 Open the microphone per session and release it when the session ends
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-23 (dictation gate G1). Replaces the specification's
 original warm idle hold. Device choice and capture are superseded by
 [0012](0012-capture-with-avcapturesession.md).

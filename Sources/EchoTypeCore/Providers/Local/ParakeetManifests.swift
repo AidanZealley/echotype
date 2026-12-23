@@ -1,14 +1,12 @@
-/// The pinned models Parakeet Unified transcription loads, each from the repository FluidAudio
-/// converted it into. Each lists only the files FluidAudio reads: every file inside the
-/// `.mlmodelc` bundles named in `ParakeetModel`, plus the vocabulary and tokenizer.
+/// The pinned models on-device transcription loads, each from the repository FluidAudio converted
+/// it into. Each lists only the files FluidAudio reads.
 enum ParakeetManifests {
-  /// The streaming encoder at the 640 ms configuration (70 frames of left context, 560 ms chunks,
-  /// 80 ms of look-ahead), INT8, with the decoder, the single-step joint and the vocabulary.
+  /// Parakeet Unified for whole recordings, INT8.
   ///
   /// The conversion's card says CC-BY-4.0, but the upstream model, `nvidia/parakeet-unified-en-0.6b`,
   /// is governed by the NVIDIA Open Model License, so that is recorded: the two conflict.
-  static let unified = ModelManifest(
-    name: "parakeet-unified-en-0.6b-640ms-int8", repository: "FluidInference/parakeet-unified-en-0.6b-coreml",
+  static let recogniser = ModelManifest(
+    name: "parakeet-unified-en-0.6b-int8", repository: "FluidInference/parakeet-unified-en-0.6b-coreml",
     revision: "d32e972dd4315f1dc3f6be28fb2aab0ab3e80358", license: "NVIDIA-Open-Model-License",
     files: [
         .init(
@@ -24,17 +22,17 @@ enum ParakeetManifests {
           path: "parakeet_unified_decoder.mlmodelc/weights/weight.bin", size: 14_429_952,
           sha256: "96f990461a5986d5e7309ad1a0f36084fbf0f4b28aec35948f8b8d0dcbf8599e"),
         .init(
-          path: "parakeet_unified_encoder_streaming_70_7_1_int8.mlmodelc/analytics/coremldata.bin", size: 243,
-          sha256: "532a29eef8fb961a6670b82912bcfba6c5969de5f2a444192df917ba6f68ba24"),
+          path: "parakeet_unified_encoder_int8.mlmodelc/analytics/coremldata.bin", size: 243,
+          sha256: "57e116a9d5765e39c0cdf754137ab744ddae34d9c6d68a5fdcad6600ae3a7b6b"),
         .init(
-          path: "parakeet_unified_encoder_streaming_70_7_1_int8.mlmodelc/coremldata.bin", size: 513,
-          sha256: "aebf6dec20848b9d6412e8a6643925479159314fcbee15ea0363350ce9fe732b"),
+          path: "parakeet_unified_encoder_int8.mlmodelc/coremldata.bin", size: 492,
+          sha256: "54f533d30343d5e62b324a0691e4c262a6768b07b6e88e7aa14c617a2baba8a3"),
         .init(
-          path: "parakeet_unified_encoder_streaming_70_7_1_int8.mlmodelc/model.mil", size: 928_896,
-          sha256: "6a26ecda0a7c19e0caec5640ac3c49c2111496e63230ec9e146f391f10f456e8"),
+          path: "parakeet_unified_encoder_int8.mlmodelc/model.mil", size: 1_110_902,
+          sha256: "c1c5d71c6cbf4d35bba08458746bde3640da7b1b444e1229a269393a58222c10"),
         .init(
-          path: "parakeet_unified_encoder_streaming_70_7_1_int8.mlmodelc/weights/weight.bin", size: 589_683_392,
-          sha256: "4d2056957de09ac202ffd17127e32acfe7e8c381978bf727400de64f88c7c4ff"),
+          path: "parakeet_unified_encoder_int8.mlmodelc/weights/weight.bin", size: 595_051_904,
+          sha256: "f984b81590a4deae041ae20fbab8981c2d2a5b528b2ac81fae81c432633535c6"),
         .init(
           path: "parakeet_unified_joint_decision_single_step.mlmodelc/analytics/coremldata.bin", size: 243,
           sha256: "163877ad14af97ec4107cd854fd1c6d336ee5d40ad25a657cc764fb763f452f5"),
@@ -50,29 +48,6 @@ enum ParakeetManifests {
         .init(
           path: "vocab.json", size: 15088,
           sha256: "e1a7bff4f5df133c0f4ad47b8e43c96f6bf1865d99126a4c4725ef51d0108bec"),
-    ])
-
-  /// The Silero voice activity model `VadManager` loads, at the 256 ms chunk size. The
-  /// conversion and upstream (`snakers4/silero-vad`) are both MIT.
-  static let voiceActivity = ModelManifest(
-    name: "silero-vad-256ms-v6.2.1", repository: "FluidInference/silero-vad-coreml",
-    revision: "b419383c55c110e2c9271fa6ee0ea83d03c70d96", license: "MIT",
-    files: [
-        .init(
-          path: "silero-vad-unified-256ms-v6.2.1.mlmodelc/analytics/coremldata.bin", size: 243,
-          sha256: "8067594eb3126ab8318af507f0c00cabfed40d5fedb8a0ee5075dd02e903d909"),
-        .init(
-          path: "silero-vad-unified-256ms-v6.2.1.mlmodelc/coremldata.bin", size: 625,
-          sha256: "7db35a4fd995222a7fb0129713473b15d1462572ab4a2e5e4d56bcaad9e40f41"),
-        .init(
-          path: "silero-vad-unified-256ms-v6.2.1.mlmodelc/metadata.json", size: 3335,
-          sha256: "2740be542c611e1ba358e1849b4e265c65cdf0b17192767e1e5de86a31ac94d6"),
-        .init(
-          path: "silero-vad-unified-256ms-v6.2.1.mlmodelc/model.mil", size: 176_918,
-          sha256: "c6a9d1bf22d413265da0a07a1d14151c3ea2fad296b3aa5859275b33ef1c3270"),
-        .init(
-          path: "silero-vad-unified-256ms-v6.2.1.mlmodelc/weights/weight.bin", size: 882_304,
-          sha256: "53ecc8b5081146140ab654c89109cf001f2183abddd7a2411c5081feeffff063"),
     ])
 
   /// The CTC model loaded with Parakeet to spot saved keyterms in the audio. It ships the

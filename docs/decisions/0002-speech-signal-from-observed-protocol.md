@@ -1,5 +1,7 @@
 # 0002 Detect speech from what the endpoint actually sends
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-22. Since the provider
 adapters change (2026-10-01) this record describes the xAI transcription adapter in
 `Providers/XAI/`, not the session.

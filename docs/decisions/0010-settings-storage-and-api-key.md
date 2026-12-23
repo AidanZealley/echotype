@@ -1,5 +1,7 @@
 # 0010 How settings and the API key are stored
 
+**Superseded in part by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-25 (settings gate G1), updated 2026-09-30 for compatible speech-speed validation
 and 2026-10-01 for the retired `cleanUp` key, the `provider` key and one Keychain item per
 provider, and per-provider reading choices. Updated 2026-10-10 for independent feature

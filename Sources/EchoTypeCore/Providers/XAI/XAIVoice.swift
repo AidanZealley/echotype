@@ -6,8 +6,6 @@ extension XAI {
   enum Speech {
     static let voices = [Voice(id: "ara", name: "Ara"), Voice(id: "altair", name: "Altair")]
     static let speedRange = 0.7...1.5
-    /// The REST endpoint's limit on the text of one request.
-    static let maximumCharacters = 60_000
     /// The rate of the 16-bit mono PCM every request asks for, the endpoint's default.
     static let sampleRate = 24_000
 
@@ -15,26 +13,20 @@ extension XAI {
     /// `text_normalization` to false rather than omitting them, so a change to the endpoint's
     /// defaults can't change reading.
     static func urlRequest(for speech: SpeechRequest) -> URLRequest {
-      var request = URLRequest(url: URL(string: "https://api.x.ai/v1/tts")!)
-      request.httpMethod = "POST"
-      if let credential = speech.credential {
-        request.setValue("Bearer \(credential)", forHTTPHeaderField: "Authorization")
-      }
-      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       let encoder = JSONEncoder()
       encoder.keyEncodingStrategy = .convertToSnakeCase
       // Every field is a string, boolean, integer or the caller's validated speed.
-      request.httpBody = try! encoder.encode(
+      let body = try! encoder.encode(
         Body(
           text: speech.text,
           voiceId: speech.voice,
-          language: speech.language,
+          language: "en",
           speed: speech.speed,
           outputFormat: .init(codec: "pcm", sampleRate: sampleRate),
           optimizeStreamingLatency: 0,
           textNormalization: false
         ))
-      return request
+      return post("tts", contentType: "application/json", key: speech.key, body: body)
     }
 
     /// Encoded with snake-case keys, the endpoint's names.

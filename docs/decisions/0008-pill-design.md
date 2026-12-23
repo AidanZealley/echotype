@@ -1,5 +1,7 @@
 # 0008 The pill: a text-first layout with a level glow
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-24 (overlay gate G1). Live revision raised the transcript's
 two-line cap to 184pt on 2026-09-27. The active microphone was added on 2026-09-28.
 Departs from the specification's Overlay layout.

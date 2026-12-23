@@ -1,38 +1,40 @@
 import Foundation
 
 extension Provider {
-  /// The app reaches xAI only through this description and its services.
   public static let xAI = Provider(
-    id: "xai", name: "xAI", summary: "Paid. Uses your xAI API key.",
-    credential: .apiKey(placeholder: "xai-…"), languages: [.english],
-    transcription: XAI.transcription, voice: XAI.voice, cleanup: XAI.cleanup)
+    id: .xai, name: "xAI", summary: "Paid. Uses your xAI API key.", keyPlaceholder: "xai-…",
+    transcription: TranscriptionService(prepare: XAI.connect, transcribe: XAI.Transcription.transcribe),
+    cleanup: CleanupService(concurrency: 16, revise: XAI.Cleanup.revise),
+    voice: VoiceService(voices: XAI.Speech.voices, speedRange: XAI.Speech.speedRange) { request in
+      XAI.Speech.Stream(body: StreamingResponse(XAI.Speech.urlRequest(for: request)))
+    })
 }
 
-/// The xAI provider's services, composed into `Provider.xAI`.
+/// The xAI provider's requests.
 enum XAI {
-  /// Live transcription over `wss://api.x.ai/v1/stt`. The endpoint accepts at most 100
-  /// keyterms.
-  static let transcription = TranscriptionService(keytermLimit: 100) { request in
-    Transcriber(
-      transport: URLSessionWebSocketTransport(
-        request: Transcriber.urlRequest(for: request), errorForStatus: error(httpStatus:)))
+  private static let session = URLSession(configuration: .ephemeral)
+
+  /// Opens the connection that the next requests reuse. Any answer will do, so this one carries no
+  /// key. It stays open for minutes, longer than most dictations.
+  static func connect() async {
+    var request = URLRequest(url: URL(string: "https://api.x.ai/")!)
+    request.httpMethod = "HEAD"
+    _ = try? await session.data(for: request)
   }
 
-  /// Read aloud through one streamed `POST /v1/tts` request per reading.
-  static let voice = VoiceService(
-    voices: Speech.voices, speedRange: Speech.speedRange,
-    maximumCharacters: Speech.maximumCharacters
-  ) { request in
-    Speech.Stream(body: StreamingResponse(Speech.urlRequest(for: request), errorForStatus: error(httpStatus:)))
+  static func post(_ path: String, contentType: String, key: String?, body: Data) -> URLRequest {
+    var request = URLRequest(url: URL(string: "https://api.x.ai/v1/")!.appending(path: path))
+    request.httpMethod = "POST"
+    request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+    if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+    request.httpBody = body
+    return request
   }
 
-  /// Cleanup through the chat completions endpoint.
-  static let cleanup = CleanupService(revise: Cleanup.revise)
-
-  /// Every xAI endpoint maps a failed status through the shared default, plus one observed
-  /// convention: `api.x.ai` answers a well-formed but incorrect key with 400 and
-  /// `"Incorrect API key provided"`, reserving 401 for a request carrying no credentials at all.
-  static func error(httpStatus: Int) -> ProviderError {
-    httpStatus == 400 ? .rejectedCredential : ProviderError(httpStatus: httpStatus)
+  static func send(_ request: URLRequest) async throws -> Data {
+    let (data, response) = try await session.data(for: request)
+    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    guard (200..<300).contains(status) else { throw ProviderError(httpStatus: status, body: data) }
+    return data
   }
 }

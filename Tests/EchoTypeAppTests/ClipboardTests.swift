@@ -12,7 +12,6 @@ import Testing
     var writes: [String] = []
     var restores = 0
     var onWait: (Duration) async -> Void = { _ in }
-    var onSave: () -> Void = {}
 
     init(empty: Bool = false) {
       if !empty {
@@ -24,7 +23,7 @@ import Testing
     }
 
     var access: Clipboard.Access {
-      .init(count: { self.count }, save: { self.onSave(); return self.items },
+      .init(count: { self.count }, save: { self.items },
         restore: { self.restores += 1; self.items = $0; self.count += 1 },
         read: { self.text },
         write: { self.text = $0; self.writes.append($0); self.count += 1 },
@@ -35,171 +34,119 @@ import Testing
     }
   }
 
-  @Test func destinationLossAndCancellationSkipEveryWrite() async {
-    for check in [DestinationVerification.changed, .unavailable] {
-      let board = Board()
-      let result = await Clipboard(access: board.access).insert("text", destination: nil, sends: true,
-        verify: { _ in check }, cancelled: { false })
-      #expect(result.insertion == .skipped(check == .changed ? .changed : .unavailable))
-      #expect(board.writes.isEmpty && board.events.isEmpty)
-    }
+  /// Any destination: the tests decide what focus and the field answer.
+  private static let field = Destination(
+    application: AXUIElementCreateApplication(1), window: AXUIElementCreateApplication(2),
+    target: AXUIElementCreateApplication(3), pid: 1)
+
+  /// Pastes into a field holding `field` with its caret at `caret` once the paste lands, `lag` polls
+  /// after it is posted. Until then the caret stays at the anchor. Returns how long it waited.
+  private func insert(_ transcript: String, anchor: Int?, field: String, caret: Int, lag: Int = 0, board: Board) async -> Duration {
+    var waited = Duration.zero
+    var polls = 0
+    board.onWait = { waited += $0; polls += 1 }
+    let units = Array(field.utf16)
+    let inserted = await Clipboard(access: board.access).insert(transcript, into: Self.field, verify: { _ in true },
+      selectedRange: { _ in
+        polls > lag ? CFRange(location: caret, length: 0) : anchor.map { CFRange(location: $0, length: 0) }
+      },
+      stringInRange: { _, range in
+        // Until the paste lands, only what was before the caret is there.
+        guard range.location + range.length <= (polls > lag ? units.count : anchor ?? 0) else { return nil }
+        return String(utf16CodeUnits: Array(units[range.location..<range.location + range.length]), count: range.length)
+      })
+    #expect(inserted)
+    return waited
+  }
+
+  @Test func losingTheFieldWritesNothing() async {
     let board = Board()
-    var cancelled = false
-    board.onSave = { cancelled = true }
-    let result = await Clipboard(access: board.access).insert("text", destination: nil, sends: true,
-      verify: { _ in .matching }, cancelled: { cancelled })
-    #expect(result.insertion == .cancelled)
+    var pasted = false
+    let inserted = await Clipboard(access: board.access).insert(
+      "text", into: Self.field, verify: { _ in false }, onPaste: { pasted = true })
+    #expect(!inserted && !pasted)
     #expect(board.writes.isEmpty && board.events.isEmpty)
   }
 
-  @Test func returnRevalidationNeverRepeatsPaste() async {
+  @Test func pastePutsEveryOriginalFormatBack() async {
     let board = Board()
-    var check = DestinationVerification.matching
-    board.onWait = { _ in check = .changed }
-    let result = await Clipboard(access: board.access).insert("text", destination: nil, sends: true,
-      verify: { _ in check }, cancelled: { false })
-    #expect(result == .init(insertion: .attempted, sending: .skipped(.changed)))
+    _ = await insert("hello", anchor: 0, field: "hello", caret: 5, board: board)
+    #expect(board.writes == ["hello"])
     #expect(board.events.map(\.0) == [9])
     #expect(board.events.first?.1 == .maskCommand)
     #expect(board.restores == 1)
     #expect(board.items.first?.data(forType: .html) == Data([1, 2]))
   }
 
-  /// Scripts a field holding `field` with its caret at `caret` once the paste lands, `lag` polls
-  /// after it is posted. Until then the caret stays at the anchor and the field has no text.
-  private func insert(
-    _ transcript: String, anchor: Int?, field: String, caret: Int, lag: Int = 0, sends: Bool = false,
-    board: Board, verify: @escaping @MainActor (Destination?) -> DestinationVerification = { _ in .matching }
-  ) async -> Duration {
-    var waited = Duration.zero
-    var polls = 0
-    let previous = board.onWait
-    board.onWait = { waited += $0; polls += 1; await previous($0) }
-    let units = Array(field.utf16)
-    _ = await Clipboard(access: board.access).insert(transcript, destination: nil, sends: sends,
-      verify: verify,
-      selectedRange: { _ in
-        polls > lag ? CFRange(location: caret, length: 0) : anchor.map { CFRange(location: $0, length: 0) }
-      },
-      stringInRange: { _, range in
-        guard polls > lag, range.location + range.length <= units.count else { return nil }
-        return String(utf16CodeUnits: Array(units[range.location..<range.location + range.length]), count: range.length)
-      }, cancelled: { false })
-    return waited
-  }
-
-  @Test func confirmsPasteAtAnchorEarlyIncludingNonASCII() async {
+  @Test func confirmsPasteEarlyIncludingNonASCII() async {
     for transcript in ["hello", "hi 👋 café"] {
-      let board = Board()
-      let field = "ab" + transcript
-      let waited = await insert(transcript, anchor: 2, field: field, caret: 2 + transcript.utf16.count, board: board)
+      let waited = await insert(transcript, anchor: 2, field: "a " + transcript, caret: 2 + transcript.utf16.count, board: Board())
       #expect(waited < .milliseconds(400))
-      #expect(board.restores == 1)
     }
+    #expect(await insert("hi", anchor: 2, field: "a hi", caret: 4, lag: 3, board: Board()) == .milliseconds(100))
   }
 
-  @Test func confirmsAppendThatLandsAfterEarlyPolls() async {
-    let waited = await insert("hi", anchor: 2, field: "abhi", caret: 4, lag: 3, board: Board())
-    #expect(waited == .milliseconds(100))
+  @Test func aSpaceSeparatesTheTextFromTheWordBeforeIt() async {
+    for (before, expected) in [("transcribe.", " It works"), ("so", " It works"), ("so ", "It works"),
+      ("line\n", "It works"), ("(", "It works"), ("src/", "It works"), ("", "It works")]
+    {
+      let board = Board()
+      let anchor = before.utf16.count
+      let waited = await insert(
+        "It works", anchor: anchor, field: before + expected, caret: anchor + expected.utf16.count, board: board)
+      #expect(board.writes == [expected])
+      #expect(waited < .milliseconds(400), "the spaced text is what confirms the paste")
+    }
   }
 
   @Test func unconfirmedPasteSpendsTheFullFallback() async {
-    let wrongCaret = Board()
-    #expect(await insert("hi", anchor: 0, field: "hi", caret: 0, board: wrongCaret) == .milliseconds(400))
-    let wrongText = Board()
-    #expect(await insert("hi", anchor: 0, field: "ho", caret: 2, board: wrongText) == .milliseconds(400))
-    let unreadable = Board()
-    #expect(await insert("hi", anchor: nil, field: "hi", caret: 2, board: unreadable) == .milliseconds(400))
+    #expect(await insert("hi", anchor: 0, field: "hi", caret: 0, board: Board()) == .milliseconds(400))
+    #expect(await insert("hi", anchor: 0, field: "ho", caret: 2, board: Board()) == .milliseconds(400))
+    #expect(await insert("hi", anchor: nil, field: "hi", caret: 2, board: Board()) == .milliseconds(400))
   }
 
-  @Test func returnFollowsConfirmationAfterAFreshVerify() async {
-    let board = Board()
-    var log: [String] = []
-    board.onWait = { _ in log.append("wait") }
-    var verifications = 0
-    let waited = await insert("hi", anchor: 0, field: "hi", caret: 2, sends: true, board: board,
-      verify: { _ in verifications += 1; log.append("verify"); return .matching })
-    #expect(waited < .milliseconds(400))
-    #expect(verifications == 2)
-    #expect(board.events.map(\.0) == [9, 36])
-    #expect(log == ["verify", "wait", "verify"])
+  @Test func anotherAppsWriteIsNeverReplaced() async {
+    let during = Board()
+    during.onWait = { _ in during.count += 1 }
+    _ = await Clipboard(access: during.access).insert("text", into: Self.field, verify: { _ in true },
+      selectedRange: { _ in nil }, stringInRange: { _, _ in nil })
+    #expect(during.restores == 0)
+
+    let before = Board()
+    _ = await Clipboard(access: before.access).insert("text", into: Self.field, verify: { _ in
+      before.text = "external"
+      before.count += 1
+      return true
+    }, selectedRange: { _ in nil }, stringInRange: { _, _ in nil })
+    #expect(before.restores == 0)
   }
 
-  @Test func transactionIgnoresCancellationAfterWriteAndPreservesExternalWriter() async {
-    let board = Board()
-    var cancelled = false
-    board.onWait = { _ in cancelled = true; board.count += 1 }
-    let result = await Clipboard(access: board.access).insert("text", destination: nil, sends: true,
-      verify: { _ in .matching }, cancelled: { cancelled })
-    #expect(result == .init(insertion: .attempted, sending: .attempted))
-    #expect(board.events.map(\.0) == [9, 36])
-    #expect(board.events.last?.1 == [])
-    #expect(board.restores == 0)
-  }
-
-  @Test func externalWriteDuringFinalVerificationInvalidatesSavedSnapshot() async {
-    let board = Board()
-    var verifications = 0
-    let result = await Clipboard(access: board.access).insert("text", destination: nil, sends: false,
-      verify: { _ in
-        verifications += 1
-        if verifications == 1 {
-          board.text = "external"
-          board.count += 1
-        }
-        return .matching
-      }, cancelled: { false })
-    #expect(result == .init(insertion: .attempted, sending: .notRequested))
-    #expect(board.writes == ["text"])
-    #expect(board.events.map(\.0) == [9])
-    #expect(board.restores == 0)
-    #expect(board.text == "text")
-  }
-
-  @Test func emptyOriginalLeavesTranscriptAndEmptyResultDoesNothing() async {
+  @Test func emptyClipboardKeepsTheTranscript() async {
     let board = Board(empty: true)
-    let clipboard = Clipboard(access: board.access)
-    _ = await clipboard.insert("text", destination: nil, sends: false,
-      verify: { _ in .matching }, cancelled: { false })
-    _ = await clipboard.insert("", destination: nil, sends: true,
-      verify: { _ in .matching }, cancelled: { false })
-    #expect(board.writes == ["text"])
-    #expect(board.restores == 0)
-    #expect(board.events.map(\.0) == [9])
+    _ = await insert("text", anchor: nil, field: "", caret: 0, board: board)
+    #expect(board.text == "text" && board.restores == 0)
   }
 
-  @Test func stoppedCopyFinishesBeforeInsertionAndExplicitCopy() async {
+  @Test func copyingWaitsForAPasteToPutTheClipboardBack() async {
     let board = Board()
+    let clipboard = Clipboard(access: board.access)
     let (waiting, signal) = AsyncStream<Void>.makeStream()
     let (release, resume) = AsyncStream<Void>.makeStream()
-    defer { signal.finish(); resume.finish() }
     var first = true
     board.onWait = { _ in
-      if first {
-        first = false
-        signal.yield(())
-        for await _ in release { break }
-      }
+      guard first else { return }
+      first = false
+      signal.yield()
+      for await _ in release { break }
     }
-    let clipboard = Clipboard(access: board.access)
-    var cancelled = false
-    let copy = Task { await clipboard.copySelection(cancelled: { cancelled }) }
+    let selection = Task { await clipboard.copySelection() }
     for await _ in waiting { break }
-    cancelled = true
-    let insert = Task.immediate {
-      await clipboard.insert("dictation", destination: nil, sends: false,
-        verify: { _ in .matching }, cancelled: { false })
-    }
-    let explicit = Task.immediate { await clipboard.copy("recovery") }
+    clipboard.copy("recovery")
     #expect(board.writes.isEmpty)
-    resume.yield(())
-    #expect(await copy.value == "selection")
-    #expect(await insert.value.insertion == .attempted)
-    await explicit.value
-    await clipboard.waitForCleanup()
-    #expect(board.events.map(\.0) == [8, 9])
-    #expect(board.writes == ["dictation", "recovery"])
-    #expect(board.restores == 2)
+    resume.finish()
+    #expect(await selection.value == "selection")
+    for _ in 0..<100 where board.writes.isEmpty { await Task.yield() }
+    #expect(board.restores == 1)
     #expect(board.text == "recovery")
   }
 
@@ -210,7 +157,7 @@ import Testing
       waits += 1
       if waits == 2 { board.text = "external"; board.count += 1 }
     }
-    _ = await Clipboard(access: board.access).copySelection(cancelled: { false })
+    _ = await Clipboard(access: board.access).copySelection()
     #expect(board.restores == 0)
     #expect(board.text == "external")
   }

@@ -1,5 +1,7 @@
 # 0009 How the overlay behaves during a session
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-24 (overlay gate G2). Supersedes the error surface in
 [0006](0006-api-key-and-error-surface.md). The meter's input is superseded by
 [0012](0012-capture-with-avcapturesession.md). Live revision superseded click-to-stop

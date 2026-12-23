@@ -7,7 +7,7 @@ struct XAIVoiceTests {
   @Test("The speech request posts the reading and synthesis options as JSON")
   func requestBody() throws {
     let request = XAI.Speech.urlRequest(for: SpeechRequest(
-      text: "Hello there.", voice: "altair", speed: 1.25, language: "en-GB", credential: "xai-123"))
+      text: "Hello there.", voice: "altair", speed: 1.25, key: "xai-123"))
 
     #expect(request.httpMethod == "POST")
     #expect(request.url?.absoluteString == "https://api.x.ai/v1/tts")
@@ -18,7 +18,7 @@ struct XAIVoiceTests {
     let body = try #require(json as? [String: Any])
     #expect(body["text"] as? String == "Hello there.")
     #expect(body["voice_id"] as? String == "altair")
-    #expect(body["language"] as? String == "en-GB")
+    #expect(body["language"] as? String == "en")
     #expect(body["speed"] as? Double == 1.25)
     let format = try #require(body["output_format"] as? [String: Any])
     #expect(format["codec"] as? String == "pcm")
@@ -29,15 +29,10 @@ struct XAIVoiceTests {
     #expect(body.count == 7)
   }
 
-  @Test("The service offers Ara then Altair, 0.7 to 1.5, and caps text at 60,000 characters")
-  func service() {
-    let voice = XAI.voice
-    #expect(voice.voices == [Voice(id: "ara", name: "Ara"), Voice(id: "altair", name: "Altair")])
-    #expect(voice.speedRange == 0.7...1.5)
+  @Test("Text is cut to 60,000 characters")
+  func textLimit() {
     let limit = String(repeating: "a", count: 60_000)
-    #expect(voice.capped(limit) == limit)
-    #expect(voice.capped(limit + "bc") == limit)
-    #expect(voice.capped("") == "")
+    #expect(SpeechRequest(text: limit + "bc", voice: "ara", speed: 1, key: nil).text == limit)
   }
 
   @Test("The stream decodes the body into 24 kHz chunks of at most 100 ms, across odd splits")

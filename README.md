@@ -12,13 +12,12 @@
   <a href="https://github.com/AidanZealley/echotype/releases/latest">Download the latest release</a>
 </p>
 
-EchoType lives in the menu bar. Press <kbd>⌥</kbd><kbd>D</kbd> in any app and start
-talking. Your words appear in a small overlay as you speak. Press the hotkey again
-to paste the transcript where your cursor was. Select text and press
-<kbd>⌥</kbd><kbd>S</kbd> to hear it read aloud.
+EchoType lives in the menu bar. Press <kbd>⌥</kbd><kbd>D</kbd> in any app, talk, and
+press it again. EchoType transcribes what you said, tidies it up and pastes it where your
+cursor is. Select text and press <kbd>⌥</kbd><kbd>S</kbd> to hear it read aloud.
 
 <p align="center">
-  <img src="docs/images/dictation.png" width="440" alt="The dictation overlay showing a transcript as it streams in">
+  <img src="docs/images/notch.png" width="520" alt="A dictation being recorded, with a sound wave and a timer on either side of the notch">
 </p>
 
 ## Download and install
@@ -32,13 +31,13 @@ and several gigabytes of free space.
 3. Launch EchoType. The app is not notarized yet. If macOS blocks it, open
    **System Settings → Privacy & Security** and choose **Open Anyway**.
 4. Allow **Device Control and Data Access** when prompted. EchoType uses this
-   permission for global hotkeys and inserting text.
+   permission to paste text and read your selection.
 5. Open **Settings…** from EchoType's waveform icon in the menu bar and set up a
    provider below.
 
 macOS asks for microphone access when you first dictate. To update, quit EchoType
-and replace it in Applications with the app from the latest DMG. You can also find
-the release link in **Settings → About**.
+and replace it in Applications with the app from the latest DMG. **Settings → General**
+links to the releases.
 
 ## Choose a provider
 
@@ -50,68 +49,56 @@ You can use xAI for one and Local for the other.
 xAI uses its online API for transcription, text cleanup and speech. It requires an
 internet connection and your own API key. API usage is paid through your xAI account.
 
-1. Create an API key in the [xAI console](https://console.x.ai).
-2. Open **Settings → xAI**, paste the key and click **Save**. EchoType stores it in
-   your Mac's Keychain.
-3. Choose **xAI** on the **Dictation** and **Read Aloud** pages for the features you
-   want to use.
+Create a key in the [xAI console](https://console.x.ai), choose **xAI** on the
+**Dictation** or **Read Aloud** page and paste it there. Both pages share the key, which
+EchoType stores in your Mac's Keychain.
 
 <p align="center">
-  <img src="docs/images/settings-window-provider.png" width="640" alt="The xAI settings page with API key setup">
+  <img src="docs/images/settings-xai.png" width="450" alt="The Dictation settings page with xAI chosen and a field for its API key">
 </p>
 
-### Local models
+### Local
 
-Local runs English transcription, text cleanup and speech on your Mac. It needs no
-API key and works offline after setup. EchoType uses Parakeet for transcription,
-Qwen for cleanup and Kokoro for read aloud.
+Local runs English transcription, text cleanup and speech on your Mac. It is free, needs
+no API key and works offline after setup. EchoType uses Parakeet for transcription, Qwen
+for cleanup and Kokoro for read aloud.
 
-1. Open **Settings → Local**.
-2. Click **Download** for **Dictation**, **Read Aloud**, or both. Wait for the models
-   to download and prepare.
-3. Choose **Local** on the corresponding **Dictation** or **Read Aloud** page.
+Choose **Local** on either page and click **Download**. The dictation models take about
+3 GB and the voice about 90 MB. The first load can take a minute.
 
-Selecting Local alone does not download models. The first model load can take tens
-of seconds.
+Downloaded models stay on your Mac when you switch providers. **Remove…** on the same page
+deletes them. Do that before uninstalling, because moving the app to Trash leaves them
+behind. See the [local storage guide](docs/local-models.md) for details.
 
 <p align="center">
-  <img src="docs/images/settings-window-local.png" width="640" alt="The Local settings page showing model setup for Dictation and Read Aloud">
+  <img src="docs/images/settings-local.png" width="450" alt="The Read Aloud settings page with Local chosen and a button to download its models">
 </p>
-
-Downloaded models stay on your Mac when you switch providers. Use
-**Settings → Local → Manage Files…** to remove them, including before uninstalling
-EchoType. Moving the app to Trash leaves the models behind. See the
-[local storage guide](docs/local-models.md) for details.
 
 ## Using EchoType
 
-- Press <kbd>⌥</kbd><kbd>D</kbd> to start, then press it again to insert
-  the text. Press <kbd>Esc</kbd> to discard it. Cleanup joins sentences split by pauses
-  and removes phrases you take back.
-- Select text and press <kbd>⌥</kbd><kbd>S</kbd>. Press
-  <kbd>Space</kbd> to pause. Choose a voice and speed in **Settings → Read Aloud**.
-- Save names and jargon in **Settings → Keyterms** to help
-  dictation spell them correctly. Both providers support up to 100 saved terms.
-- Open **Last Dictation…** from the menu bar to inspect
-  cleanup and copy the details as JSON.
+- **Dictate** with <kbd>⌥</kbd><kbd>D</kbd>, and press it again to finish.
+  <kbd>Esc</kbd> throws the recording away. Cleanup joins sentences split by pauses and
+  removes phrases you take back. A recording can be up to 20 minutes long.
+- **No text field selected?** The overlay offers a **Copy** button for a few seconds, and
+  **Copy Last Dictation** stays in the menu.
+- **Transcription failed?** The recording is kept until your next dictation. Choose
+  **Try Again** in the overlay or **Transcribe Last Recording Again** in the menu. You can
+  switch providers first.
+- **Read aloud** by selecting text and pressing <kbd>⌥</kbd><kbd>S</kbd>.
+  <kbd>Space</kbd> pauses and <kbd>Esc</kbd> stops.
+- **Keyterms** on the **Dictation** page help it spell names and jargon.
+- **The overlay** grows out of the notch, or floats as a capsule at the top or bottom of
+  the screen. Choose on the **General** page. Displays without a notch show the capsule.
 
 <p align="center">
-  <img src="docs/images/settings-window-read-aloud.png" width="640" alt="Read Aloud settings with provider, hotkey, voice and speed controls">
+  <img src="docs/images/capsule.png" width="520" alt="The same recording shown in a glass capsule instead">
 </p>
 
-If another app uses the default hotkeys, choose the <kbd>⌃</kbd><kbd>⌥</kbd>
-alternatives in Settings. **Settings → General** also has launch-at-login and
-permission controls. You can disable hotkeys from the menu bar.
+### Let agents speak
 
-### Voice replies from agents
-
-EchoType includes an MCP server so agents can read their answers aloud. Open
-**Settings → Agents**, copy the command for Claude Code or Codex, run it in a
-terminal, then start a new agent session. Keep EchoType running.
-
-End a dictation with "reply with EchoType" to send it automatically when
-**Send reply requests** is enabled. The agent can call EchoType's `speak` tool to
-read a short summary, then write its full answer. The Agents page has optional
+EchoType includes an MCP server with a `speak` tool, so agents can read to you. Open
+**Settings → Agents**, copy the command for Claude Code or Codex, run it in a terminal,
+then start a new agent session. Keep EchoType running. The page also has optional
 instructions to copy into your agent's instruction file.
 
 ## Development
@@ -128,8 +115,7 @@ xcodebuild -downloadComponent MetalToolchain
 
 ```sh
 ./scripts/run.sh              # build, sign and launch .build/EchoType.app
-./scripts/run.sh --hud-demo   # preview the overlay without a microphone or API key
-XAI_API_KEY= ECHOTYPE_FIXTURE_WAV= swift test
+swift test
 ./scripts/install.sh          # build a release and replace /Applications/EchoType.app
 ```
 
@@ -138,14 +124,14 @@ build. If you have multiple signing certificates, set `ECHOTYPE_SIGNING_IDENTITY
 Use `security find-identity -v -p codesigning` to list them.
 
 Tests and `swift build -c release --product EchoTypeApp` need no signing certificate.
-Integration tests call xAI only when `XAI_API_KEY` is set. The live protocol test
-also needs `ECHOTYPE_FIXTURE_WAV` pointing to a recording.
+To try the real providers on a recording of your own, set `ECHOTYPE_RECORDING` to its path,
+and `XAI_API_KEY` for xAI, then run `swift test --filter LiveTests`.
 
-`EchoTypeCore` contains session, provider and settings logic. `EchoTypeApp` contains
-the AppKit and SwiftUI app. For more detail:
+`EchoTypeCore` contains the providers, cleanup, settings and MCP server. `EchoTypeApp`
+contains the AppKit and SwiftUI app, and its `Controller` is the place to start reading.
+For more detail:
 
-- [Architecture decisions](docs/decisions/README.md)
-- [Provider adapter contracts](docs/decisions/0025-provider-adapters.md)
-- [Local models and runtime policy](docs/decisions/0026-local-model-stack.md)
+- [How EchoType works now](docs/decisions/0027-record-then-transcribe.md)
+- [All decisions](docs/decisions/README.md)
 - [Local model storage](docs/local-models.md)
 - [Packaging and releasing a DMG](docs/releasing.md)

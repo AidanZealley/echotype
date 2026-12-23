@@ -1,5 +1,7 @@
 # 0007 Known gaps handed to later milestones
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: open. Remove each item as it is resolved.
 
 - **The five-minute dictation cap** was chosen to limit the old batch upload in

@@ -1,5 +1,7 @@
 # 0015 Settings in a sidebar, with a masked saved key
 
+**Superseded by [0027](0027-record-then-transcribe.md), 2026-12-23.**
+
 Status: accepted, 2026-09-25. Updated 2026-10-12 for the sidebar and keyterm input.
 Replaces the key field handling in [0013](0013-test-button-and-system-rows.md).
 
