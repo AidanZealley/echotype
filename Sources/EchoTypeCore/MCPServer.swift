@@ -28,7 +28,8 @@ public final class MCPServer {
     anything needed from the user. For summaries, describe relevant code blocks in plain sentences \
     and omit markdown, file paths, tables and URLs unless asked. Put spoken text only in the tool's \
     text argument. After the call, send the full written answer as the final message. The tool returns once \
-    EchoType admits the reading, so do not wait for playback.
+    EchoType admits the reading, so do not wait for playback. Speak without being asked only when \
+    the user's own instructions call for it, and then set unprompted to true.
     """
 
   private typealias JSON = [String: Any]
@@ -44,16 +45,22 @@ public final class MCPServer {
       "description": speakGuidance,
       "inputSchema": [
         "type": "object",
-        "properties": ["text": ["type": "string", "description": "What to say aloud."]],
+        "properties": [
+          "text": ["type": "string", "description": "What to say aloud."],
+          "unprompted": [
+            "type": "boolean",
+            "description": "True if the user did not ask to hear this. They can turn such updates off.",
+          ],
+        ],
         "required": ["text"],
       ] as JSON,
     ]
   ] }
 
-  private let deliver: (String) throws -> Void
+  private let deliver: (_ text: String, _ unprompted: Bool) throws -> Void
   private var isLegacy = false
 
-  public init(deliver: @escaping (String) throws -> Void) {
+  public init(deliver: @escaping (_ text: String, _ unprompted: Bool) throws -> Void) {
     self.deliver = deliver
   }
 
@@ -117,10 +124,10 @@ public final class MCPServer {
 
   private func call(_ params: JSON) -> JSON {
     guard params["name"] as? String == "speak",
-      let text = (params["arguments"] as? JSON)?["text"] as? String
+      let arguments = params["arguments"] as? JSON, let text = arguments["text"] as? String
     else { return toolResult("speak needs a string `text`.", isError: true) }
     do {
-      try deliver(text)
+      try deliver(text, arguments["unprompted"] as? Bool ?? false)
       return toolResult("Speaking.")
     } catch {
       return toolResult(error.localizedDescription, isError: true)

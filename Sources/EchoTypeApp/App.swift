@@ -9,6 +9,7 @@ struct EchoTypeApp: App {
   var body: some Scene {
     MenuBarExtra("EchoType", systemImage: "waveform") {
       let controller = delegate.controller
+      @Bindable var store = delegate.store
       if let problem = Feature.allCases.lazy.compactMap(controller.problem).first {
         Text(problem)
         Divider()
@@ -19,6 +20,7 @@ struct EchoTypeApp: App {
         Button("Transcribe Last Recording Again", action: controller.retry)
       }
       Divider()
+      Toggle("Spoken Updates", isOn: $store.settings.spokenUpdates)
       Button("Settings…", action: delegate.settings.show).keyboardShortcut(",")
       Button("Quit EchoType") { NSApp.terminate(nil) }.keyboardShortcut("q")
     }
@@ -27,12 +29,13 @@ struct EchoTypeApp: App {
 
 /// Creates the parts of the app and starts them.
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
+  let store = SettingsStore()
   let controller: Controller
   let settings: SettingsWindow
   private let overlay: OverlayPanel
 
   override init() {
-    let store = SettingsStore(), keys = KeyStore()
+    let keys = KeyStore()
     controller = Controller(store: store, keys: keys)
     settings = SettingsWindow(store: store, keys: keys)
     overlay = OverlayPanel(controller: controller, store: store)

@@ -17,10 +17,10 @@ import EchoTypeCore
     }
   }
 
-  private static func deliver(_ text: String) throws {
+  private static func deliver(_ text: String, unprompted: Bool) throws {
     guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.aidanzealley.echotype")
       .first(where: { $0.processIdentifier != getpid() && !$0.isTerminated })
     else { throw SpeechDelivery.Failure.unavailable }
-    try SpeechDeliveryClient.deliver(text, target: app.processIdentifier)
+    try SpeechDeliveryClient.deliver(text, unprompted: unprompted, target: app.processIdentifier)
   }
 }

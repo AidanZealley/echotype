@@ -63,6 +63,12 @@ because of code blocks, paths and markdown, and speech is billed per character.
   whether an agent is connected. T3 Code needs no step of its own, since it runs those
   harnesses.
 
+- **Updates nobody asked for are marked.** Added 2026-12-23. An agent sets `unprompted` on `speak`
+  when its instructions, rather than the user, call for speech: when it finishes something long or
+  is blocked. EchoType turns these down while it is doing anything else, and always when Spoken
+  Updates is off in the menu. Only the agent knows which kind a message is, so this relies on it
+  saying so.
+
 ## Consequences
 
 - A dictation can still end with a reply request by accident and send itself. The send

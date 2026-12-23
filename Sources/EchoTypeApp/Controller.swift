@@ -67,7 +67,7 @@ import Observation
       }
     }
     claimKeys()
-    SpeechAdmission.listen { [weak self] in self?.speak($0) ?? false }
+    SpeechAdmission.listen { [weak self] in self?.speak($0, unprompted: $1) ?? .busy }
     Task { [store, system] in
       for await settings in Observations({ store.settings }) {
         for feature in Feature.allCases {
@@ -112,15 +112,18 @@ import Observation
     }
   }
 
-  /// Reads an agent's text aloud, in place of any reading under way. Declined during a dictation, so
-  /// an agent never talks over the user.
-  func speak(_ text: String) -> Bool {
+  /// Reads an agent's text aloud. What the user asked for replaces any reading under way, but never
+  /// a dictation, so an agent does not talk over them. An update they did not ask for interrupts
+  /// nothing, and they can turn those off.
+  func speak(_ text: String, unprompted: Bool = false) -> SpeechDelivery.Outcome {
+    if unprompted, !store.settings.spokenUpdates { return .muted }
     switch activity {
-    case .recording, .transcribing: return false
-    case .idle, .reading, .notice:
-      read { text }
-      return true
+    case .recording, .transcribing: return .busy
+    case .reading, .notice: if unprompted { return .busy }
+    case .idle: break
     }
+    read { text }
+    return .accepted
   }
 
   func cancel() {

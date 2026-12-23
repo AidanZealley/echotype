@@ -109,6 +109,13 @@ struct AgentsPage: View {
     2. Before sending it, find and call the `speak` tool on the EchoType MCP server once. Speak a separate short summary, unless asked to hear the whole answer.
     3. Send the full written answer without shortening it for speech.
 
+    Also speak without being asked, with `unprompted` set to true, in these two cases:
+
+    - You finished work that took more than a couple of minutes. Say what is done and anything that went wrong.
+    - You cannot continue until I answer or do something. Say what you need.
+
+    Keep it to one or two sentences, and speak just before the written message it is about. Stay silent for everything else, and in subagents. If `speak` turns an update down, carry on without retrying or mentioning it.
+
     EchoType is an MCP server, not a desktop app.
     """
 

@@ -34,6 +34,8 @@ public struct UserSettings: Codable, Equatable, Sendable {
   public var reading: [String: Reading] = [:]
   public var overlayStyle = OverlayStyle.notch
   public var capsulePosition = CapsulePosition.bottom
+  /// Whether agents may speak without being asked to.
+  public var spokenUpdates = true
 
   public init() {}
 
@@ -51,6 +53,7 @@ public struct UserSettings: Codable, Equatable, Sendable {
     read(.reading, into: &reading)
     read(.overlayStyle, into: &overlayStyle)
     read(.capsulePosition, into: &capsulePosition)
+    read(.spokenUpdates, into: &spokenUpdates)
   }
 
   public func providerID(for feature: Feature) -> ProviderID {
