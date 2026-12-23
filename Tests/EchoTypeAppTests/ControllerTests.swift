@@ -293,7 +293,7 @@ extension Controller.Activity {
   @Test("Space pauses and resumes, and the hotkey stops")
   func pause() async throws {
     let fixture = Fixture()
-    #expect(fixture.controller.speak("Hello"))
+    #expect(fixture.controller.speak("Hello") == .accepted)
     let reader = try #require(await startReading(fixture))
     fixture.controller.togglePause()
     #expect(fixture.player.paused && reader.pausedAt != nil)
@@ -314,13 +314,27 @@ extension Controller.Activity {
     await fixture.until { $0.notice?.message == "xAI is limiting requests. Try again in a moment" }
   }
 
+  @Test("An update nobody asked for interrupts nothing, and can be turned off")
+  func unprompted() async {
+    let fixture = Fixture()
+    #expect(fixture.controller.speak("Finished", unprompted: true) == .accepted)
+    _ = await startReading(fixture)
+    #expect(fixture.controller.speak("Also finished", unprompted: true) == .busy)
+    fixture.controller.cancel()
+    fixture.store.settings.spokenUpdates = false
+    #expect(fixture.controller.speak("Finished", unprompted: true) == .muted)
+    #expect(fixture.controller.activity.isIdle)
+    #expect(fixture.controller.speak("The reply you asked for") == .accepted)
+    fixture.controller.cancel()
+  }
+
   @Test("An agent cannot speak over a dictation, and a dictation stops a reading")
   func dictationWins() async {
     let fixture = Fixture()
-    #expect(fixture.controller.speak("First"))
+    #expect(fixture.controller.speak("First") == .accepted)
     _ = await startReading(fixture)
     await fixture.startRecording()
-    #expect(!fixture.controller.speak("Second"))
+    #expect(fixture.controller.speak("Second") == .busy)
     fixture.controller.cancel()
   }
 }

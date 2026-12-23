@@ -89,6 +89,10 @@ EchoType includes an MCP server with a `speak` tool, so agents can read to you. 
 then start a new agent session. Keep EchoType running. The page also has optional
 instructions to copy into your agent's instruction file.
 
+With those instructions, agents also speak a sentence or two when they finish something
+long or need you. These updates never interrupt a dictation or another reading. Turn off
+**Spoken Updates** in the menu to silence them; replies you ask for are still spoken.
+
 ## Development
 
 You need macOS 26 or later and Xcode 27. Running EchoType also needs an Apple

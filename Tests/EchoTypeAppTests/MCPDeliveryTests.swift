@@ -21,7 +21,7 @@ import Testing
     let request = SpeechDelivery.Request(id: UUID(), target: 42, expiry: 15, text: "Hello")
     var calls = 0
     func receive(_ fields: [String: Any], now: Double = 15) -> String? {
-      SpeechAdmission.receive(.init(fields), pid: 42, now: now) { _ in calls += 1; return true }?["outcome"] as? String
+      SpeechAdmission.receive(.init(fields), pid: 42, now: now) { _, _ in calls += 1; return .accepted }?["outcome"] as? String
     }
     #expect(receive(request.fields) == "expired")
     var invalid = request.fields; invalid["text"] = 99
@@ -33,6 +33,13 @@ import Testing
     invalid = request.fields; invalid["id"] = "bad"
     #expect(receive(invalid, now: 10) == nil)
     #expect(calls == 0)
+  }
+
+  @Test func unpromptedSurvivesDelivery() {
+    for unprompted in [false, true] {
+      let request = SpeechDelivery.Request(id: UUID(), target: 42, expiry: 15, text: "Hello", unprompted: unprompted)
+      #expect(SpeechDelivery.Incoming(request.fields).unprompted == unprompted)
+    }
   }
 
   @Test func lostReplyIsUnconfirmedAndNeverReposts() throws {
@@ -48,10 +55,10 @@ import Testing
   }
   @Test(arguments: [false, true])
   func deliveryErrorsKeepTheirMeaningInBothProtocolModes(_ legacy: Bool) throws {
-    let failures: [SpeechDelivery.Failure] = [.unavailable, .busy, .expired, .invalid, .unconfirmed]
+    let failures: [SpeechDelivery.Failure] = [.unavailable, .busy, .muted, .expired, .invalid, .unconfirmed]
     var messages: Set<String> = []
     for failure in failures {
-      let server = MCPServer { _ in throw failure }
+      let server = MCPServer { _, _ in throw failure }
       if legacy { _ = server.handle(#"{"id":1,"method":"initialize"}"#) }
       let line = try #require(server.handle(#"{"id":2,"method":"tools/call","params":{"name":"speak","arguments":{"text":"Hello"}}}"#))
       let response = try #require(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])

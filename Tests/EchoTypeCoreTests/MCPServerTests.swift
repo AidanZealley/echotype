@@ -4,6 +4,7 @@ import Testing
 
 private final class Delivered: @unchecked Sendable {
   var texts: [String] = []
+  var unprompted: [Bool] = []
 }
 
 private func parse(_ line: String?) throws -> [String: Any] {
@@ -14,7 +15,7 @@ private func parse(_ line: String?) throws -> [String: Any] {
 @Test("A legacy client initialises, then calls speak")
 func legacyExchangeDeliversText() throws {
   let delivered = Delivered()
-  let server = MCPServer { delivered.texts.append($0) }
+  let server = MCPServer { text, unprompted in delivered.texts.append(text); delivered.unprompted.append(unprompted) }
 
   let initialised = try parse(
     server.handle(
@@ -29,13 +30,13 @@ func legacyExchangeDeliversText() throws {
       #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"speak","arguments":{"text":"Hello"}}}"#
     ))
   #expect((called["result"] as? [String: Any])?["isError"] as? Bool == false)
-  #expect(delivered.texts == ["Hello"])
+  #expect(delivered.texts == ["Hello"] && delivered.unprompted == [false])
 }
 
 @Test("A modern client calls speak with its version in _meta and no handshake")
 func modernRequestDeliversText() throws {
   let delivered = Delivered()
-  let server = MCPServer { delivered.texts.append($0) }
+  let server = MCPServer { text, unprompted in delivered.texts.append(text); delivered.unprompted.append(unprompted) }
 
   let discovered = try parse(
     server.handle(
@@ -45,9 +46,9 @@ func modernRequestDeliversText() throws {
   #expect(discovery["instructions"] as? String == MCPServer.speakGuidance)
 
   _ = server.handle(
-    #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"},"name":"speak","arguments":{"text":"Hi"}}}"#
+    #"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"},"name":"speak","arguments":{"text":"Hi","unprompted":true}}}"#
   )
-  #expect(delivered.texts == ["Hi"])
+  #expect(delivered.texts == ["Hi"] && delivered.unprompted == [true])
 
   let listed = try parse(
     server.handle(
@@ -58,7 +59,7 @@ func modernRequestDeliversText() throws {
 
 @Test("A modern request naming an unsupported version gets -32022 with the supported list")
 func unsupportedVersionIsRejected() throws {
-  let server = MCPServer { _ in }
+  let server = MCPServer { _, _ in }
   let response = try parse(
     server.handle(
       #"{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2030-01-01"}}}"#
@@ -72,7 +73,7 @@ func unsupportedVersionIsRejected() throws {
 @Test("A failed delivery becomes a tool error carrying its message")
 func failedDeliveryIsAToolError() throws {
   struct AppNotRunning: LocalizedError { var errorDescription: String? { "EchoType isn't running." } }
-  let server = MCPServer { _ in throw AppNotRunning() }
+  let server = MCPServer { _, _ in throw AppNotRunning() }
   let response = try parse(
     server.handle(
       #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"speak","arguments":{"text":"Hi"}}}"#

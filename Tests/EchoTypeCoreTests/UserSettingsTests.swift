@@ -40,6 +40,7 @@ import Testing
     settings.dictationProvider = .local
     settings.overlayStyle = .capsule
     settings.capsulePosition = .top
+    settings.spokenUpdates = false
     settings.reading = ["local": .init(voice: "af_heart", speed: 1.8)]
     #expect(try JSONDecoder().decode(UserSettings.self, from: JSONEncoder().encode(settings)) == settings)
   }

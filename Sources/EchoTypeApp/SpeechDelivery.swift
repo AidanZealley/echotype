@@ -6,13 +6,14 @@ enum SpeechDelivery {
   static let replyName = Notification.Name("com.aidanzealley.echotype.speak.reply")
   static let waitSeconds: TimeInterval = 5
 
-  enum Outcome: String, Sendable { case accepted, busy, expired, invalid }
+  enum Outcome: String, Sendable { case accepted, busy, muted, expired, invalid }
   enum Failure: LocalizedError, Equatable {
-    case unavailable, busy, expired, invalid, unconfirmed
+    case unavailable, busy, muted, expired, invalid, unconfirmed
     var errorDescription: String? {
       switch self {
       case .unavailable: "EchoType is not running. Open it and try again."
-      case .busy: "EchoType is busy with a dictation. Nothing was queued."
+      case .busy: "EchoType is busy. Nothing was queued."
+      case .muted: "The user has turned spoken updates off. Carry on without speaking or mentioning it."
       case .expired: "The speech request expired before EchoType admitted it."
       case .invalid: "EchoType received an invalid speech request."
       case .unconfirmed: "Speech delivery is unconfirmed. EchoType may have admitted it. Do not automatically retry."
@@ -25,11 +26,13 @@ enum SpeechDelivery {
     let target: Int32?
     let expiry: TimeInterval?
     let text: String?
+    let unprompted: Bool
     init(_ fields: [AnyHashable: Any]) {
       id = (fields["id"] as? String).flatMap(UUID.init(uuidString:))
       target = fields["target"] as? Int32
       expiry = fields["expiry"] as? TimeInterval
       text = fields["text"] as? String
+      unprompted = fields["unprompted"] as? Bool ?? false
     }
   }
 
@@ -38,8 +41,10 @@ enum SpeechDelivery {
     let target: Int32
     let expiry: TimeInterval
     let text: String
+    /// The user did not ask to hear it.
+    var unprompted = false
     var fields: [String: Any] {
-      ["id": id.uuidString, "target": target, "expiry": expiry, "text": text]
+      ["id": id.uuidString, "target": target, "expiry": expiry, "text": text, "unprompted": unprompted]
     }
   }
 }
@@ -48,7 +53,7 @@ enum SpeechDelivery {
 /// never start playback. Requests for another app instance get no reply.
 @MainActor enum SpeechAdmission {
   /// Answers every request for the life of the app.
-  static func listen(admit: @escaping @MainActor (String) -> Bool) {
+  static func listen(admit: @escaping @MainActor (_ text: String, _ unprompted: Bool) -> SpeechDelivery.Outcome) {
     _ = DistributedNotificationCenter.default().addObserver(
       forName: SpeechDelivery.requestName, object: nil, queue: .main
     ) { notification in
@@ -64,12 +69,12 @@ enum SpeechDelivery {
   }
 
   static func receive(_ request: SpeechDelivery.Incoming, pid: Int32, now: TimeInterval,
-    admit: (String) -> Bool
+    admit: (_ text: String, _ unprompted: Bool) -> SpeechDelivery.Outcome
   ) -> [String: Any]? {
     guard let id = request.id, request.target == pid else { return nil }
     let outcome: SpeechDelivery.Outcome
     if let expiry = request.expiry, expiry.isFinite, let text = request.text {
-      outcome = expiry <= now ? .expired : admit(text) ? .accepted : .busy
+      outcome = expiry <= now ? .expired : admit(text, request.unprompted)
     } else { outcome = .invalid }
     return ["id": id.uuidString, "target": pid, "outcome": outcome.rawValue]
   }
@@ -90,13 +95,13 @@ enum SpeechDelivery {
 
 /// One synchronous MCP tool call. It observes before posting, then pumps notification delivery.
 @MainActor enum SpeechDeliveryClient {
-  static func deliver(_ text: String, target: Int32,
+  static func deliver(_ text: String, unprompted: Bool = false, target: Int32,
     center: DistributedNotificationCenter = .default(),
     now: @escaping @MainActor @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
     post: ((SpeechDelivery.Request) -> Void)? = nil
   ) throws {
     let request = SpeechDelivery.Request(id: UUID(), target: target,
-      expiry: now() + SpeechDelivery.waitSeconds, text: text)
+      expiry: now() + SpeechDelivery.waitSeconds, text: text, unprompted: unprompted)
     let pending = PendingSpeechReply(request)
     let observer = center.addObserver(forName: SpeechDelivery.replyName, object: nil, queue: .main) { notification in
       guard let fields = notification.userInfo,
@@ -119,6 +124,7 @@ enum SpeechDelivery {
     switch pending.outcome {
     case .accepted: return
     case .busy: throw SpeechDelivery.Failure.busy
+    case .muted: throw SpeechDelivery.Failure.muted
     case .expired: throw SpeechDelivery.Failure.expired
     case .invalid: throw SpeechDelivery.Failure.invalid
     case nil: throw SpeechDelivery.Failure.unconfirmed
