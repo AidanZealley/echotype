@@ -16,6 +16,10 @@ EchoType lives in the menu bar. Press <kbd>⌥</kbd><kbd>D</kbd> in any app, tal
 press it again. EchoType transcribes what you said, tidies it up and pastes it where your
 cursor is. Select text and press <kbd>⌥</kbd><kbd>S</kbd> to hear it read aloud.
 
+<p align="center">
+  <img src="docs/images/notch.png" width="520" alt="A dictation being recorded, with a sound wave and a timer on either side of the notch">
+</p>
+
 ## Download and install
 
 EchoType requires macOS 26 or later. Local models also require an Apple silicon Mac
@@ -49,6 +53,10 @@ Create a key in the [xAI console](https://console.x.ai), choose **xAI** on the
 **Dictation** or **Read Aloud** page and paste it there. Both pages share the key, which
 EchoType stores in your Mac's Keychain.
 
+<p align="center">
+  <img src="docs/images/settings-xai.png" width="450" alt="The Dictation settings page with xAI chosen and a field for its API key">
+</p>
+
 ### Local
 
 Local runs English transcription, text cleanup and speech on your Mac. It is free, needs
@@ -61,6 +69,10 @@ Choose **Local** on either page and click **Download**. The dictation models tak
 Downloaded models stay on your Mac when you switch providers. **Remove…** on the same page
 deletes them. Do that before uninstalling, because moving the app to Trash leaves them
 behind. See the [local storage guide](docs/local-models.md) for details.
+
+<p align="center">
+  <img src="docs/images/settings-local.png" width="450" alt="The Read Aloud settings page with Local chosen and a button to download its models">
+</p>
 
 ## Using EchoType
 
@@ -79,7 +91,7 @@ behind. See the [local storage guide](docs/local-models.md) for details.
   the screen. Choose on the **General** page. Displays without a notch show the capsule.
 
 <p align="center">
-  <img src="docs/images/settings.png" width="450" alt="The General settings page with overlay, login and permission controls">
+  <img src="docs/images/capsule.png" width="520" alt="The same recording shown in a glass capsule instead">
 </p>
 
 ### Let agents speak
